@@ -20,6 +20,7 @@ const SAMPLE_LEAK_SVG = `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2
 interface DiagnosisResult {
   success: boolean;
   aiAnalyzed?: boolean;
+  noEvidence?: boolean;
   type: string;
   typeName: string;
   probability: number;
@@ -573,7 +574,7 @@ export default function AIDiagnosisPage() {
               <div className="bg-indigo-50 border border-indigo-100 rounded-2xl p-4 flex justify-between items-center">
                 <div className="space-y-1">
                   <h4 className="text-[11px] font-bold text-indigo-400">예상 공사비 범위</h4>
-                  <p className="text-xs text-gray-500">정밀 누수 청음 및 부분 배관 교체 마감 기준</p>
+                  <p className="text-xs text-gray-500">{result.noEvidence ? '사진에서 누수 흔적이 확인되지 않았습니다' : '정밀 누수 청음 및 부분 배관 교체 마감 기준'}</p>
                 </div>
                 <p className="text-lg font-extrabold text-indigo-900">{result.estimatedCost}</p>
               </div>

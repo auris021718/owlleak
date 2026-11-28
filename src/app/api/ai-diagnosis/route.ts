@@ -67,12 +67,16 @@ const RESPONSE_SCHEMA = {
 };
 
 function toResult(p: DiagnosisPayload, x: number, y: number, aiAnalyzed: boolean) {
-  const estMin = Math.max(0, Math.round(Number(p.estMin) || 0));
-  const estMax = Math.max(estMin, Math.round(Number(p.estMax) || 0));
   const probability = Math.min(100, Math.max(0, Math.round(Number(p.probability) || 0)));
+  // AI가 사진에서 누수 흔적을 찾지 못한 경우(확신도 30 이하)에는 공사비 범위를
+  // 제시하지 않는다. 흔적이 없는데 비용부터 나오면 고객이 오해하기 쉽다.
+  const noEvidence = aiAnalyzed && probability <= 30;
+  const estMin = noEvidence ? 0 : Math.max(0, Math.round(Number(p.estMin) || 0));
+  const estMax = noEvidence ? 0 : Math.max(estMin, Math.round(Number(p.estMax) || 0));
   return {
     success: true,
     aiAnalyzed,
+    noEvidence,
     type: p.type,
     typeName: p.typeName,
     probability,
@@ -80,7 +84,9 @@ function toResult(p: DiagnosisPayload, x: number, y: number, aiAnalyzed: boolean
     cause: p.cause,
     description: p.description,
     checklist: Array.isArray(p.checklist) ? p.checklist.slice(0, 5) : [],
-    estimatedCost: `${estMin.toLocaleString()}원 ~ ${estMax.toLocaleString()}원`,
+    estimatedCost: noEvidence
+      ? '현장 정밀 탐지 후 산정'
+      : `${estMin.toLocaleString()}원 ~ ${estMax.toLocaleString()}원`,
     estMin,
     estMax,
     queryParams: {
