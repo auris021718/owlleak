@@ -59,7 +59,11 @@ export async function GET(request: Request) {
         subscription.status = 'past_due';
       }
 
-      const isSubscribed = subscription?.status === 'active';
+      // [정책] 해지했더라도 결제된 이용 기간 만료일까지는 구독 혜택이 유지된다 (환불 정책 제3조)
+      const inPaidPeriod = !!subscription && subscription.currentPeriodEnd > new Date();
+      const isSubscribed =
+        subscription?.status === 'active' ||
+        (subscription?.status === 'canceled' && inPaidPeriod);
 
       return NextResponse.json({
         authenticated: true,

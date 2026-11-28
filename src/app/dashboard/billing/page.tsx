@@ -518,6 +518,8 @@ function PartnerBillingPageInner() {
 
           <div className="mt-6 pt-4 border-t border-slate-800 text-[11px] text-slate-500 space-y-1">
             <p>• 결제는 등록된 카드로 매월 자동 청구됩니다.</p>
+            <p>• 해지해도 현재 이용 기간 만료일까지 혜택이 유지됩니다.</p>
+            <p>• <Link href="/refund-policy" className="underline hover:text-slate-300">환불 정책</Link>을 확인하세요.</p>
             <p>• 문의: owl-support@owl-leak.kr</p>
           </div>
         </div>
