@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { ensureTaskRoom } from '@/lib/chat';
 import { getSession } from '@/lib/auth';
 
 export async function GET(request: Request) {
@@ -106,6 +107,9 @@ export async function POST(request: Request) {
         photos: true,
       },
     });
+
+    // [채팅] 배정/등록 파트너가 있으면 작업방을 자동으로 연다 (실패해도 작업 생성은 유지)
+    await ensureTaskRoom(task.id).catch((e) => console.warn('Task room open failed:', e));
 
     return NextResponse.json({ success: true, data: task });
   } catch (error) {

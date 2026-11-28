@@ -20,6 +20,7 @@ import {
   Star,
   Crown,
   Wrench,
+  MessageCircle,
   Building2,
   Receipt
 } from "lucide-react";
@@ -67,6 +68,27 @@ export default function UserDashboardLayout({ children }: { children: React.Reac
       }
     }
     loadUser();
+  }, []);
+
+  const [chatUnread, setChatUnread] = useState(0);
+
+  useEffect(() => {
+    let alive = true;
+    const loadUnread = async () => {
+      try {
+        const res = await fetch("/api/chat/unread");
+        const data = await res.json();
+        if (alive && data.success) setChatUnread(data.total || 0);
+      } catch {
+        /* 채팅 테이블 준비 전에는 조용히 무시 */
+      }
+    };
+    loadUnread();
+    const t = setInterval(loadUnread, 20000);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
   }, []);
 
   const handleLogout = async () => {
@@ -174,6 +196,26 @@ export default function UserDashboardLayout({ children }: { children: React.Reac
           >
             <CheckSquare size={16} />
             현장 작업 관리 및 사진
+          </Link>
+
+          {/* 2-1. 파트너 채팅 */}
+          <Link
+            href="/dashboard/chat"
+            className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+              pathname === "/dashboard/chat"
+                ? "bg-blue-600 text-white font-bold"
+                : "text-slate-400 hover:text-white hover:bg-slate-900"
+            }`}
+          >
+            <span className="flex items-center gap-3">
+              <MessageCircle size={16} />
+              파트너 채팅
+            </span>
+            {chatUnread > 0 && (
+              <span className="min-w-5 h-5 px-1 bg-rose-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
+                {chatUnread}
+              </span>
+            )}
           </Link>
 
           {/* 3. 정산 내역 & 구독 */}

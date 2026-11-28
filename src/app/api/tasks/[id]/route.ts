@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { ensureTaskRoom } from '@/lib/chat';
 import { getSession, canAccessTask } from '@/lib/auth';
 
 export async function GET(
@@ -111,6 +112,9 @@ export async function PATCH(
         photos: true,
       },
     });
+
+    // [채팅] 배정이 바뀌면 작업방 멤버도 맞춘다 (실패해도 작업 수정은 유지)
+    await ensureTaskRoom(taskId).catch((e) => console.warn('Task room sync failed:', e));
 
     return NextResponse.json({ success: true, data: updatedTask });
   } catch (error) {

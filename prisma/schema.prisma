@@ -54,6 +54,11 @@ model Partner {
   tasks         Task[]
   settlements   Settlement[]
   subscription  Subscription?
+  chatParticipants ChatParticipant[]
+  chatMessages     ChatMessage[]
+  chatReports      ChatReport[]
+  blocksGiven      ChatBlock[] @relation("ChatBlocker")
+  blocksReceived   ChatBlock[] @relation("ChatBlocked")
 }
 
 model Subscription {
@@ -154,6 +159,7 @@ model Task {
   photos       TaskPhoto[]
   logs         TaskLog[]
   settlements  Settlement[]
+  chatRoom     ChatRoom?
   
   createdAt    DateTime     @default(now())
   updatedAt    DateTime     @updatedAt
@@ -217,4 +223,70 @@ model Notification {
   createdAt DateTime @default(now())
 
   @@index([userId])
+}
+
+// ===== 파트너 채팅 (2026-11-29) =====
+
+model ChatRoom {
+  id           Int               @id @default(autoincrement())
+  type         String            @default("dm") // "task" | "dm" | "group"
+  task         Task?             @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  taskId       Int?              @unique
+  title        String?
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  participants ChatParticipant[]
+  messages     ChatMessage[]
+}
+
+model ChatParticipant {
+  id         Int      @id @default(autoincrement())
+  room       ChatRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  roomId     Int
+  partner    Partner  @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  partnerId  Int
+  lastReadAt DateTime?
+  joinedAt   DateTime @default(now())
+
+  @@unique([roomId, partnerId])
+  @@index([partnerId])
+}
+
+model ChatMessage {
+  id              Int      @id @default(autoincrement())
+  room            ChatRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  roomId          Int
+  sender          Partner? @relation(fields: [senderPartnerId], references: [id], onDelete: SetNull)
+  senderPartnerId Int?
+  senderRole      String   @default("partner") // "partner" | "admin" | "system"
+  type            String   @default("text") // "text" | "image" | "system"
+  content         String?
+  imageUrl        String?
+  createdAt       DateTime @default(now())
+  reports         ChatReport[]
+
+  @@index([roomId, createdAt])
+}
+
+model ChatReport {
+  id                Int         @id @default(autoincrement())
+  message           ChatMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  messageId         Int
+  reporter          Partner     @relation(fields: [reporterPartnerId], references: [id], onDelete: Cascade)
+  reporterPartnerId Int
+  reason            String?
+  createdAt         DateTime    @default(now())
+
+  @@index([messageId])
+}
+
+model ChatBlock {
+  id               Int     @id @default(autoincrement())
+  blocker          Partner @relation("ChatBlocker", fields: [blockerPartnerId], references: [id], onDelete: Cascade)
+  blockerPartnerId Int
+  blocked          Partner @relation("ChatBlocked", fields: [blockedPartnerId], references: [id], onDelete: Cascade)
+  blockedPartnerId Int
+  createdAt        DateTime @default(now())
+
+  @@unique([blockerPartnerId, blockedPartnerId])
 }
