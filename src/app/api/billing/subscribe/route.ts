@@ -3,6 +3,7 @@ import { jwtVerify } from 'jose';
 import prisma from '@/lib/prisma';
 import crypto from 'crypto';
 import { getPartnerClassification } from '@/lib/partnerType';
+import { getPaymentMode } from '@/lib/toss';
 // [보안] fallback 시크릿 제거
 import { getJwtSecret } from '@/lib/auth';
 
@@ -39,6 +40,14 @@ export async function POST(request: Request) {
     // [운영] 가격은 서버에서만 결정한다 (클라이언트가 보낸 planPrice는 신뢰하지 않음)
     const planPrice = classification.monthlyPrice;
     const planType = classification.planType;
+
+    // [운영] 실결제 모드에서는 토스 결제창으로 카드를 등록하고 /api/billing/confirm으로 확정한다
+    if (getPaymentMode() === 'real') {
+      return NextResponse.json(
+        { error: '실결제 모드에서는 토스 결제창에서 카드를 등록해주세요.' },
+        { status: 400 }
+      );
+    }
 
     // 3. Generate mock billing key & customer key (Toss Payments simulation)
     const billingKey = `bill_key_${crypto.randomBytes(8).toString('hex')}`;

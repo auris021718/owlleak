@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { jwtVerify } from 'jose';
 import prisma from '@/lib/prisma';
 import { getPartnerClassification } from '@/lib/partnerType';
+import { getPaymentMode, isRealBillingKey } from '@/lib/toss';
 
 export async function GET(request: Request) {
   try {
@@ -43,8 +44,14 @@ export async function GET(request: Request) {
         },
       });
 
-      // [운영] 기간이 지난 active 구독은 past_due로 전환해 만료 후 이용을 막는다
-      if (subscription && subscription.status === 'active' && subscription.currentPeriodEnd < new Date()) {
+      // [운영] 기간이 지난 active 구독은 past_due로 전환해 만료 후 이용을 막는다.
+      // 단, 실제 빌링키가 있는 구독은 크론의 자동 청구가 먼저 시도돼야 하므로 여기서 전환하지 않는다.
+      if (
+        subscription &&
+        subscription.status === 'active' &&
+        subscription.currentPeriodEnd < new Date() &&
+        !isRealBillingKey(subscription.billingKey)
+      ) {
         await prisma.subscription.update({
           where: { id: subscription.id },
           data: { status: 'past_due' },
@@ -62,6 +69,10 @@ export async function GET(request: Request) {
         specialty: partner?.specialty || null,
         companyName: partner?.companyName || null,
         subscription,
+        payment: {
+          mode: getPaymentMode(),
+          clientKey: process.env.NEXT_PUBLIC_TOSS_CLIENT_KEY || null,
+        },
       });
     }
 

@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { 
   Crown, 
   ShieldCheck, 
@@ -46,7 +47,22 @@ interface Classification {
   monthlyPrice: number;
 }
 
-export default function PartnerBillingPage() {
+let tossSdkPromise: Promise<void> | null = null;
+function loadTossSdk(): Promise<void> {
+  if (typeof window !== "undefined" && (window as any).TossPayments) return Promise.resolve();
+  if (!tossSdkPromise) {
+    tossSdkPromise = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "https://js.tosspayments.com/v2/standard";
+      script.onload = () => resolve();
+      script.onerror = () => reject(new Error("Toss SDK load failed"));
+      document.head.appendChild(script);
+    });
+  }
+  return tossSdkPromise;
+}
+
+function PartnerBillingPageInner() {
   const [subscription, setSubscription] = useState<SubscriptionData | null>(null);
   const [isSubscribed, setIsSubscribed] = useState(false);
   const [classification, setClassification] = useState<Classification | null>(null);
@@ -58,6 +74,10 @@ export default function PartnerBillingPage() {
   const [cardOwner, setCardOwner] = useState("대표자");
   const [successMsg, setSuccessMsg] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
+  const [paymentMode, setPaymentMode] = useState<"test" | "real">("test");
+  const [tossClientKey, setTossClientKey] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const searchParams = useSearchParams();
 
   const fetchBillingStatus = async () => {
     setLoading(true);
@@ -69,6 +89,10 @@ export default function PartnerBillingPage() {
         setSubscription(data.subscription);
         setClassification(data.classification);
         setSpecialty(data.specialty);
+        if (data.payment) {
+          setPaymentMode(data.payment.mode || "test");
+          setTossClientKey(data.payment.clientKey || null);
+        }
       }
     } catch (err) {
       console.error("Failed to load billing status:", err);
@@ -81,6 +105,43 @@ export default function PartnerBillingPage() {
     fetchBillingStatus();
   }, []);
 
+  // 토스 결제창에서 카드 등록 후 돌아오면 서버 확정(빌링키 발급 + 첫 결제)을 진행한다
+  useEffect(() => {
+    const authKey = searchParams.get("authKey");
+    const customerKey = searchParams.get("customerKey");
+    const failCode = searchParams.get("code");
+    const failMessage = searchParams.get("message");
+    if (failCode) {
+      setErrorMsg("카드 등록이 취소되었거나 실패했습니다: " + (failMessage || failCode));
+      window.history.replaceState(null, "", "/dashboard/billing");
+      return;
+    }
+    if (!authKey || !customerKey || confirming) return;
+    setConfirming(true);
+    (async () => {
+      try {
+        const res = await fetch("/api/billing/confirm", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ authKey, customerKey }),
+        });
+        const data = await res.json();
+        if (data.success) {
+          setSuccessMsg(data.message || "정기구독이 활성화되었습니다!");
+          fetchBillingStatus();
+        } else {
+          setErrorMsg(data.error || "결제 확정에 실패했습니다.");
+        }
+      } catch {
+        setErrorMsg("결제 확정 중 네트워크 오류가 발생했습니다.");
+      } finally {
+        window.history.replaceState(null, "", "/dashboard/billing");
+        setConfirming(false);
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
+
   const handleSubscribe = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     setSubmitting(true);
@@ -88,6 +149,30 @@ export default function PartnerBillingPage() {
     setSuccessMsg("");
 
     const targetPrice = classification?.monthlyPrice || 99000;
+
+    // 실결제 모드: 토스 결제창으로 카드 등록, 복귀 후 confirm effect가 확정을 처리한다
+    if (paymentMode === "real") {
+      try {
+        if (!tossClientKey) {
+          setErrorMsg("결제 설정이 완료되지 않았습니다. 관리자에게 문의해주세요.");
+          setSubmitting(false);
+          return;
+        }
+        await loadTossSdk();
+        const customerKey = "cust_" + Date.now() + "_" + Math.random().toString(36).slice(2, 10);
+        const tossPayments = (window as any).TossPayments(tossClientKey);
+        const payment = tossPayments.payment({ customerKey });
+        await payment.requestBillingAuth({
+          method: "CARD",
+          successUrl: window.location.origin + "/dashboard/billing",
+          failUrl: window.location.origin + "/dashboard/billing",
+        });
+      } catch {
+        setErrorMsg("토스 결제창을 여는 중 오류가 발생했습니다.");
+        setSubmitting(false);
+      }
+      return;
+    }
 
     try {
       const res = await fetch("/api/billing/subscribe", {
@@ -368,6 +453,11 @@ export default function PartnerBillingPage() {
             ) : (
               /* Subscription Form */
               <form onSubmit={handleSubscribe} className="space-y-4">
+                {paymentMode === "real" ? (
+                  <div className="p-3.5 bg-slate-950/90 border border-slate-800 rounded-2xl text-[11px] text-slate-400 leading-relaxed">
+                    카드 정보는 토스페이먼츠 결제창에서 안전하게 등록합니다. 이 페이지에 카드 번호를 직접 입력하지 않습니다.
+                  </div>
+                ) : (
                 <div className="p-3.5 bg-slate-950/90 border border-slate-800 rounded-2xl space-y-3">
                   <div>
                     <label className="text-[11px] font-semibold text-slate-400 block mb-1">카드 번호</label>
@@ -406,6 +496,7 @@ export default function PartnerBillingPage() {
                     </div>
                   </div>
                 </div>
+                )}
 
                 <button
                   type="submit"
@@ -491,5 +582,13 @@ export default function PartnerBillingPage() {
         )}
       </div>
     </div>
+  );
+}
+
+export default function PartnerBillingPage() {
+  return (
+    <Suspense fallback={<div className="p-8 text-slate-400 text-sm">구독 정보를 불러오는 중입니다...</div>}>
+      <PartnerBillingPageInner />
+    </Suspense>
   );
 }

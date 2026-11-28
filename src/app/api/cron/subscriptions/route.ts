@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { sweepExpiredSubscriptions } from '@/lib/subscription';
+import { processDueSubscriptions } from '@/lib/subscription';
 import { timingSafeEqualString } from '@/lib/auth';
 
 /**
@@ -20,6 +20,6 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const expiredCount = await sweepExpiredSubscriptions();
-  return NextResponse.json({ success: true, expiredCount });
+  const { charged, pastDue } = await processDueSubscriptions();
+  return NextResponse.json({ success: true, charged, pastDue });
 }
