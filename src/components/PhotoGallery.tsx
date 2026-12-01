@@ -71,6 +71,7 @@ export default function PhotoGallery() {
   const [newPhase, setNewPhase] = useState("during");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [taskOptions, setTaskOptions] = useState<{ id: number; label: string }[]>([]);
+  const [tasksLoading, setTasksLoading] = useState(true);
   const [selectedTaskId, setSelectedTaskId] = useState("");
 
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
@@ -105,6 +106,8 @@ export default function PhotoGallery() {
       }
     } catch (err) {
       console.error("Failed to load tasks:", err);
+    } finally {
+      setTasksLoading(false);
     }
   };
 
@@ -166,6 +169,25 @@ export default function PhotoGallery() {
       alert("사진 등록 중 오류가 발생했습니다.");
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleDeletePhoto = async () => {
+    if (!selectedPhoto) return;
+    if (!window.confirm("이 사진을 삭제할까요? 삭제하면 되돌릴 수 없습니다.")) return;
+
+    try {
+      const res = await fetch(`/api/tasks/photos?id=${selectedPhoto.id}`, { method: "DELETE" });
+      const json = await res.json().catch(() => null);
+      if (json && json.success) {
+        setPhotos(photos.filter((p) => String(p.id) !== String(selectedPhoto.id)));
+        setSelectedPhoto(null);
+      } else {
+        alert((json && json.error) || "사진 삭제에 실패했습니다.");
+      }
+    } catch (err) {
+      console.error("Failed to delete photo:", err);
+      alert("사진 삭제 중 오류가 발생했습니다.");
     }
   };
 
@@ -353,7 +375,11 @@ export default function PhotoGallery() {
 
               <div>
                 <label className="block text-xs font-bold text-gray-500 mb-1">연결할 작업</label>
-                {taskOptions.length === 0 ? (
+                {tasksLoading ? (
+                  <p className="text-xs text-gray-400 bg-gray-50 border border-gray-200 rounded-xl px-3.5 py-2.5 flex items-center gap-2">
+                    <Loader2 size={13} className="animate-spin" /> 작업 목록을 불러오는 중...
+                  </p>
+                ) : taskOptions.length === 0 ? (
                   <p className="text-xs text-gray-400 bg-gray-50 border border-gray-200 rounded-xl px-3.5 py-2.5">
                     배정된 작업이 없어 사진을 등록할 수 없습니다.
                   </p>
@@ -460,13 +486,22 @@ export default function PhotoGallery() {
 
               <div className="flex justify-between items-center text-[11px] text-gray-400 pt-2 border-t border-gray-100">
                 <span>등록일: {selectedPhoto.uploadedAt ? new Date(selectedPhoto.uploadedAt).toLocaleDateString("ko-KR") : "-"}</span>
-                <button
-                  type="button"
-                  onClick={() => setSelectedPhoto(null)}
-                  className="px-4 py-1.5 bg-gray-900 text-white font-bold rounded-lg hover:bg-black transition-colors cursor-pointer"
-                >
-                  닫기
-                </button>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={handleDeletePhoto}
+                    className="px-4 py-1.5 bg-white text-red-600 border border-red-200 font-bold rounded-lg hover:bg-red-50 transition-colors cursor-pointer"
+                  >
+                    삭제
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedPhoto(null)}
+                    className="px-4 py-1.5 bg-gray-900 text-white font-bold rounded-lg hover:bg-black transition-colors cursor-pointer"
+                  >
+                    닫기
+                  </button>
+                </div>
               </div>
             </div>
           </div>

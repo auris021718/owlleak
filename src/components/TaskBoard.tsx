@@ -624,14 +624,23 @@ export default function TaskBoard() {
         }
       } else if (type === "photo") {
         const prevPhotos = [...taskPhotos];
-        const newPhotos = taskPhotos.filter((p) => String(p.id) !== idStr);
-        setTaskPhotos(newPhotos);
+        const prevSelectedTask = selectedTask;
+        setTaskPhotos(taskPhotos.filter((p) => String(p.id) !== idStr));
 
         if (selectedTask && selectedTask.photos) {
           setSelectedTask({
             ...selectedTask,
             photos: selectedTask.photos.filter((p) => String(p.id) !== idStr),
           });
+        }
+
+        // [운영] 화면에서만 지우던 기존 동작을 실제 서버 삭제와 연결 (실패 시 화면 복원)
+        const res = await fetch(`/api/tasks/photos?id=${idStr}`, { method: "DELETE" });
+        const json = await res.json().catch(() => null);
+        if (!res.ok || !json || !json.success) {
+          setTaskPhotos(prevPhotos);
+          if (prevSelectedTask) setSelectedTask(prevSelectedTask);
+          alert((json && json.error) || "사진 삭제에 실패했습니다.");
         }
       }
     } catch (err) {

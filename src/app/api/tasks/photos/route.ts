@@ -97,3 +97,40 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: false, error: '사진 등록 중 오류가 발생했습니다.' }, { status: 500 });
   }
 }
+
+export async function DELETE(request: Request) {
+  try {
+    // [보안] 로그인 세션 필수
+    const session = await getSession(request);
+    if (!session) {
+      return NextResponse.json({ success: false, error: '인증이 필요합니다.' }, { status: 401 });
+    }
+
+    const { searchParams } = new URL(request.url);
+    const idParam = searchParams.get('id');
+    const photoId = idParam ? parseInt(idParam, 10) : NaN;
+    if (isNaN(photoId)) {
+      return NextResponse.json({ success: false, error: '삭제할 사진(id)이 필요합니다.' }, { status: 400 });
+    }
+
+    const photo = await prisma.taskPhoto.findUnique({
+      where: { id: photoId },
+      select: { id: true, taskId: true },
+    });
+    if (!photo) {
+      return NextResponse.json({ success: false, error: '사진을 찾을 수 없습니다.' }, { status: 404 });
+    }
+
+    // [보안] 본인 작업의 사진만 삭제 가능 (관리자는 전체 가능)
+    if (!(await canAccessTask(session, photo.taskId))) {
+      return NextResponse.json({ success: false, error: '접근 권한이 없습니다.' }, { status: 403 });
+    }
+
+    await prisma.taskPhoto.delete({ where: { id: photoId } });
+
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error('Failed to delete photo:', error);
+    return NextResponse.json({ success: false, error: '사진 삭제 중 오류가 발생했습니다.' }, { status: 500 });
+  }
+}
