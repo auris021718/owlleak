@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { ensureTaskRoom } from '@/lib/chat';
 import { getSession, canAccessTask } from '@/lib/auth';
+import { signTaskPhotos } from '@/lib/storage';
 
 export async function GET(
   request: Request,
@@ -43,7 +44,7 @@ export async function GET(
       return NextResponse.json({ success: false, error: '접근 권한이 없습니다.' }, { status: 403 });
     }
 
-    return NextResponse.json({ success: true, data: task });
+    return NextResponse.json({ success: true, data: await signTaskPhotos(task) });
   } catch (error) {
     console.error('Failed to get task:', error);
     return NextResponse.json({ success: false, error: '작업 조회 중 오류가 발생했습니다.' }, { status: 500 });
@@ -116,7 +117,7 @@ export async function PATCH(
     // [채팅] 배정이 바뀌면 작업방 멤버도 맞춘다 (실패해도 작업 수정은 유지)
     await ensureTaskRoom(taskId).catch((e) => console.warn('Task room sync failed:', e));
 
-    return NextResponse.json({ success: true, data: updatedTask });
+    return NextResponse.json({ success: true, data: await signTaskPhotos(updatedTask) });
   } catch (error) {
     console.error('Failed to update task:', error);
     return NextResponse.json({ success: false, error: '작업 수정 중 오류가 발생했습니다.' }, { status: 500 });

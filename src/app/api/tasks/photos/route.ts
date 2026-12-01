@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getSession, canAccessTask } from '@/lib/auth';
+import { uploadPhotoDataUrl, signPhotoUrls, deletePhotoObject } from '@/lib/storage';
 
 export async function GET(request: Request) {
   try {
@@ -50,7 +51,8 @@ export async function GET(request: Request) {
       orderBy: { uploadedAt: 'desc' },
     });
 
-    return NextResponse.json({ success: true, data: photos });
+    // [운영] Storage 경로는 권한 확인을 마친 이 응답에서만 서명 URL로 바꿔 내려준다
+    return NextResponse.json({ success: true, data: await signPhotoUrls(photos) });
   } catch (error) {
     console.error('Failed to fetch photos:', error);
     return NextResponse.json({ success: false, error: '사진 목록을 불러오지 못했습니다.' }, { status: 500 });
@@ -81,17 +83,26 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: '접근 권한이 없습니다.' }, { status: 403 });
     }
 
+    // [운영] Storage가 켜져 있으면 파일을 버킷에 올리고 DB에는 경로만 저장한다.
+    // 미설정이거나 업로드가 실패하면 기존처럼 base64를 그대로 저장해 등록이 깨지지 않게 한다.
+    let storedUrl: string = url;
+    if (typeof url === 'string' && url.startsWith('data:')) {
+      const path = await uploadPhotoDataUrl(targetTaskId, url);
+      if (path) storedUrl = path;
+    }
+
     const photo = await prisma.taskPhoto.create({
       data: {
         taskId: targetTaskId,
-        url,
+        url: storedUrl,
         title: title || '현장 사진',
         caption,
         phase,
       },
     });
 
-    return NextResponse.json({ success: true, data: photo });
+    const [signedPhoto] = await signPhotoUrls([photo]);
+    return NextResponse.json({ success: true, data: signedPhoto });
   } catch (error) {
     console.error('Failed to create photo:', error);
     return NextResponse.json({ success: false, error: '사진 등록 중 오류가 발생했습니다.' }, { status: 500 });
@@ -115,7 +126,7 @@ export async function DELETE(request: Request) {
 
     const photo = await prisma.taskPhoto.findUnique({
       where: { id: photoId },
-      select: { id: true, taskId: true },
+      select: { id: true, taskId: true, url: true },
     });
     if (!photo) {
       return NextResponse.json({ success: false, error: '사진을 찾을 수 없습니다.' }, { status: 404 });
@@ -125,6 +136,9 @@ export async function DELETE(request: Request) {
     if (!(await canAccessTask(session, photo.taskId))) {
       return NextResponse.json({ success: false, error: '접근 권한이 없습니다.' }, { status: 403 });
     }
+
+    // [운영] Storage에 올려둔 파일도 함께 지운다 (실패해도 DB 삭제는 진행)
+    await deletePhotoObject(photo.url);
 
     await prisma.taskPhoto.delete({ where: { id: photoId } });
 

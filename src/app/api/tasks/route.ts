@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { ensureTaskRoom } from '@/lib/chat';
 import { getSession } from '@/lib/auth';
+import { signTasksPhotos, signTaskPhotos } from '@/lib/storage';
 
 export async function GET(request: Request) {
   try {
@@ -55,7 +56,7 @@ export async function GET(request: Request) {
       ],
     });
 
-    return NextResponse.json({ success: true, data: tasks });
+    return NextResponse.json({ success: true, data: await signTasksPhotos(tasks) });
   } catch (error) {
     console.error('Failed to fetch tasks:', error);
     return NextResponse.json({ success: false, error: '작업 목록을 불러오지 못했습니다.' }, { status: 500 });
@@ -111,7 +112,7 @@ export async function POST(request: Request) {
     // [채팅] 배정/등록 파트너가 있으면 작업방을 자동으로 연다 (실패해도 작업 생성은 유지)
     await ensureTaskRoom(task.id).catch((e) => console.warn('Task room open failed:', e));
 
-    return NextResponse.json({ success: true, data: task });
+    return NextResponse.json({ success: true, data: await signTaskPhotos(task) });
   } catch (error) {
     console.error('Failed to create task:', error);
     return NextResponse.json({ success: false, error: '작업 생성 중 오류가 발생했습니다.' }, { status: 500 });
