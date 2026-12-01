@@ -13,15 +13,39 @@ const SIGNED_URL_TTL_SECONDS = 60 * 60; // 1시간
 
 let adminClient: SupabaseClient | null = null;
 
+// 서버가 실제로 바라보는 Storage 주소
+export function getStorageUrl(): string {
+  return (
+    process.env.SUPABASE_URL ||
+    process.env.NEXT_PUBLIC_SUPABASE_URL ||
+    'https://qlutbgmcisnkzegyplfh.supabase.co'
+  );
+}
+
+// [진단] 서비스 키의 소속 프로젝트(ref)와 역할만 해독해 돌려준다 (키 값 자체는 노출하지 않음)
+export function getServiceKeyInfo(): {
+  format: 'jwt' | 'sb' | 'none';
+  ref?: string;
+  role?: string;
+} {
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!key) return { format: 'none' };
+  if (!key.startsWith('eyJ')) return { format: 'sb' };
+  try {
+    const payload = JSON.parse(
+      Buffer.from(key.split('.')[1], 'base64url').toString('utf8'),
+    );
+    return { format: 'jwt', ref: payload.ref, role: payload.role };
+  } catch {
+    return { format: 'jwt' };
+  }
+}
+
 function getAdminClient(): SupabaseClient | null {
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!serviceKey) return null;
   if (!adminClient) {
-    const url =
-      process.env.SUPABASE_URL ||
-      process.env.NEXT_PUBLIC_SUPABASE_URL ||
-      'https://qlutbgmcisnkzegyplfh.supabase.co';
-    adminClient = createClient(url, serviceKey, {
+    adminClient = createClient(getStorageUrl(), serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
   }
