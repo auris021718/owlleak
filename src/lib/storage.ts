@@ -115,6 +115,29 @@ export async function signTasksPhotos<T extends { photos?: { url: string }[] }>(
   return Promise.all(tasks.map((t) => signTaskPhotos(t)));
 }
 
+// [진단] Storage 연결 상태 확인 (관리자 진단용) — 키 값 자체는 절대 반환하지 않는다
+export async function checkPhotoStorage(): Promise<{
+  enabled: boolean;
+  bucket: string;
+  ok: boolean;
+  error?: string;
+}> {
+  const client = getAdminClient();
+  if (!client) {
+    return {
+      enabled: false,
+      bucket: BUCKET,
+      ok: false,
+      error: 'SUPABASE_SERVICE_ROLE_KEY 미설정',
+    };
+  }
+  const { error } = await client.storage.getBucket(BUCKET);
+  if (error) {
+    return { enabled: true, bucket: BUCKET, ok: false, error: error.message };
+  }
+  return { enabled: true, bucket: BUCKET, ok: true };
+}
+
 // Storage에 있는 사진 파일 삭제 (실패해도 예외를 던지지 않는다)
 export async function deletePhotoObject(path: string): Promise<void> {
   const client = getAdminClient();
