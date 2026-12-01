@@ -33,7 +33,7 @@ export async function GET(request: Request) {
     success: true,
     storage,
     latestPhotos: latest.map(
-      (p: { id: number; taskId: number; title: string; url: string; uploadedAt: Date }) => ({
+      (p: { id: number; taskId: number; title: string | null; url: string; uploadedAt: Date }) => ({
       id: p.id,
       taskId: p.taskId,
       title: p.title,
