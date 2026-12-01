@@ -70,6 +70,8 @@ export default function PhotoGallery() {
   const [newUrl, setNewUrl] = useState("");
   const [newPhase, setNewPhase] = useState("during");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [taskOptions, setTaskOptions] = useState<{ id: number; label: string }[]>([]);
+  const [selectedTaskId, setSelectedTaskId] = useState("");
 
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
@@ -89,8 +91,26 @@ export default function PhotoGallery() {
     }
   };
 
+  const fetchTaskOptions = async () => {
+    try {
+      const res = await fetch("/api/tasks");
+      const json = await res.json();
+      if (json.success && Array.isArray(json.data)) {
+        setTaskOptions(
+          json.data.map((t: any) => ({
+            id: t.id,
+            label: t.customer?.name ? `${t.title} (${t.customer.name})` : t.title,
+          }))
+        );
+      }
+    } catch (err) {
+      console.error("Failed to load tasks:", err);
+    }
+  };
+
   useEffect(() => {
     fetchPhotos();
+    fetchTaskOptions();
   }, []);
 
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -114,6 +134,11 @@ export default function PhotoGallery() {
   const handleUpload = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newUrl.trim() || isSubmitting) return;
+    // [운영] 사진은 반드시 특정 작업에 연결해야 한다 (API가 taskId 없는 등록을 거부함)
+    if (!selectedTaskId) {
+      alert("사진을 연결할 작업을 선택해 주세요.");
+      return;
+    }
 
     try {
       setIsSubmitting(true);
@@ -121,6 +146,7 @@ export default function PhotoGallery() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          taskId: parseInt(selectedTaskId, 10),
           url: newUrl.trim(),
           title: newTitle.trim() || "현장 사진",
           phase: newPhase,
@@ -132,9 +158,12 @@ export default function PhotoGallery() {
         setIsUploadModalOpen(false);
         setNewTitle("");
         setNewUrl("");
+      } else {
+        alert(json.error || "사진 등록에 실패했습니다.");
       }
     } catch (err) {
       console.error("Failed to upload photo:", err);
+      alert("사진 등록 중 오류가 발생했습니다.");
     } finally {
       setIsSubmitting(false);
     }
@@ -323,6 +352,28 @@ export default function PhotoGallery() {
               )}
 
               <div>
+                <label className="block text-xs font-bold text-gray-500 mb-1">연결할 작업</label>
+                {taskOptions.length === 0 ? (
+                  <p className="text-xs text-gray-400 bg-gray-50 border border-gray-200 rounded-xl px-3.5 py-2.5">
+                    배정된 작업이 없어 사진을 등록할 수 없습니다.
+                  </p>
+                ) : (
+                  <select
+                    value={selectedTaskId}
+                    onChange={(e) => setSelectedTaskId(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white"
+                  >
+                    <option value="">작업을 선택해 주세요</option>
+                    {taskOptions.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.label}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+
+              <div>
                 <label className="block text-xs font-bold text-gray-500 mb-1">사진 제목</label>
                 <input
                   type="text"
@@ -368,7 +419,7 @@ export default function PhotoGallery() {
                 </button>
                 <button
                   type="submit"
-                  disabled={!newUrl.trim() || isSubmitting}
+                  disabled={!newUrl.trim() || isSubmitting || !selectedTaskId}
                   className="flex-1 py-3 text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 rounded-xl transition-colors shadow-md flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   {isSubmitting ? <Loader2 size={16} className="animate-spin" /> : <Upload size={16} />}
