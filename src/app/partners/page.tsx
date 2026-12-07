@@ -469,9 +469,15 @@ export default function PartnersPage() {
 
         {/* 파트너 등록 모달 */}
         {isModalOpen && (
-          <div className="absolute inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm sm:p-4">
-            <div className="bg-white w-full h-[90vh] sm:h-auto sm:max-h-[90vh] rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-y-auto animate-in slide-in-from-bottom-10 sm:zoom-in flex flex-col">
-              <div className="flex justify-between items-center px-6 py-5 border-b border-gray-100 sticky top-0 bg-white/95 backdrop-blur z-10">
+          <div
+            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm sm:p-4"
+            onClick={() => setIsModalOpen(false)}
+          >
+            <div
+              className="bg-white w-full max-w-md max-h-[92dvh] sm:max-h-[90vh] rounded-t-3xl sm:rounded-3xl shadow-2xl animate-in slide-in-from-bottom-10 sm:zoom-in flex flex-col overflow-hidden min-w-0"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex justify-between items-center px-6 py-5 border-b border-gray-100 shrink-0">
                 <div>
                   <h2 className="text-lg font-bold text-gray-900">협력사 등록</h2>
                   <p className="text-xs text-gray-500 mt-0.5">새 파트너 업체를 등록합니다</p>
@@ -484,7 +490,7 @@ export default function PartnersPage() {
                 </button>
               </div>
 
-              <form onSubmit={handleAddPartner} className="p-6 space-y-5 flex-1">
+              <form onSubmit={handleAddPartner} className="p-6 space-y-5 flex-1 min-h-0 overflow-y-auto">
                 <div>
                   <label className="block text-xs font-bold text-gray-500 mb-1.5 ml-1">업체명 *</label>
                   <input
@@ -520,7 +526,7 @@ export default function PartnersPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-2 gap-4 [&>*]:min-w-0">
                   <div>
                     <label className="block text-xs font-bold text-gray-500 mb-1.5 ml-1">담당자명</label>
                     <input
@@ -558,7 +564,7 @@ export default function PartnersPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-2 gap-4 [&>*]:min-w-0">
                   <div>
                     <label className="block text-xs font-bold text-gray-500 mb-1.5 ml-1">담당 지역</label>
                     <div className="relative">
