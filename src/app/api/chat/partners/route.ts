@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getSession } from '@/lib/auth';
 
-/** 새 대화 상대 목록 (활동 중 파트너 + 차단 상태) */
+/** 새 대화 상대 목록 (등록된 전체 파트너 + 상태 + 차단 여부) */
 export async function GET(request: Request) {
   try {
     const session = await getSession(request);
@@ -12,7 +12,7 @@ export async function GET(request: Request) {
     const me = session.partnerId;
 
     const partners = await prisma.partner.findMany({
-      where: { status: 'active', id: { not: me } },
+      where: { id: { not: me } },
       select: {
         id: true,
         companyName: true,
@@ -21,9 +21,17 @@ export async function GET(request: Request) {
         region: true,
         rating: true,
         completedJobs: true,
+        status: true,
       },
       orderBy: { companyName: 'asc' },
     });
+
+    // 활성 → 검토중 → 비활성 순으로 정렬 (같은 상태 안에서는 상호 가나다순 유지)
+    const statusRank: Record<string, number> = { active: 0, pending: 1, inactive: 2 };
+    partners.sort(
+      (a: { status: string }, b: { status: string }) =>
+        (statusRank[a.status] ?? 3) - (statusRank[b.status] ?? 3),
+    );
 
     const myBlocks = await prisma.chatBlock.findMany({
       where: { blockerPartnerId: me },

@@ -117,8 +117,8 @@ export async function POST(request: Request) {
       where: { id: otherId },
       select: { id: true, status: true },
     });
-    if (!other || other.status !== 'active') {
-      return NextResponse.json({ success: false, error: '활동 중인 파트너가 아닙니다.' }, { status: 404 });
+    if (!other) {
+      return NextResponse.json({ success: false, error: '파트너를 찾을 수 없습니다.' }, { status: 404 });
     }
     if (await isBlockedEitherWay(me, otherId)) {
       return NextResponse.json(

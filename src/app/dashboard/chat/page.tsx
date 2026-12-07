@@ -44,8 +44,15 @@ interface PartnerItem {
   region: string | null;
   rating: number;
   completedJobs: number;
+  status: string;
   blockedByMe: boolean;
 }
+
+const PARTNER_STATUS_BADGE: Record<string, { label: string; className: string }> = {
+  active: { label: "활성", className: "bg-emerald-500/15 text-emerald-400 border-emerald-500/30" },
+  pending: { label: "검토중", className: "bg-amber-500/15 text-amber-400 border-amber-500/30" },
+  inactive: { label: "비활성", className: "bg-slate-500/15 text-slate-400 border-slate-500/30" },
+};
 
 function resizeImageToDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -574,7 +581,16 @@ function ChatPageInner() {
                     className="w-full text-left px-5 py-3.5 border-b border-slate-800/60 hover:bg-slate-800/50 transition-all disabled:opacity-40"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-white">{p.companyName}</span>
+                      <span className="flex items-center gap-1.5">
+                        <span className="text-xs font-bold text-white">{p.companyName}</span>
+                        {PARTNER_STATUS_BADGE[p.status] && (
+                          <span
+                            className={`px-1.5 py-px rounded-full border text-[9px] font-bold ${PARTNER_STATUS_BADGE[p.status].className}`}
+                          >
+                            {PARTNER_STATUS_BADGE[p.status].label}
+                          </span>
+                        )}
+                      </span>
                       <span className="text-[10px] text-amber-400 font-semibold">
                         ★ {p.rating.toFixed(1)} · 완료 {p.completedJobs}건
                       </span>
