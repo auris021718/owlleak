@@ -33,6 +33,17 @@ model User {
   partner      Partner?
   taskLogs     TaskLog[]
   notifications Notification[]
+  priceSetting UserPriceSetting?
+}
+
+// 사용자(계정)별 현장 체크리스트 기본 단가 설정
+model UserPriceSetting {
+  id        Int      @id @default(autoincrement())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    Int      @unique
+  costs     Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 model Partner {

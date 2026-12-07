@@ -83,6 +83,8 @@ export default function EstimateChecklistPage() {
   // 🦉 단가 설정용 상태 관리 레이어 정의
   const [currentCosts, setCurrentCosts] = useState<Record<string, number>>(INITIAL_DEFAULT_COSTS);
   const [settingsCosts, setSettingsCosts] = useState<Record<string, number>>(INITIAL_DEFAULT_COSTS);
+  // 🦉 저장된 기본 단가(서버 계정 저장값 우선, 없으면 기기 저장값)의 기준 사본
+  const [savedCosts, setSavedCosts] = useState<Record<string, number>>(INITIAL_DEFAULT_COSTS);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
   // 4. 필요 작업 내용 (이 부분으로 견적 계산 - 최신 수정 단가가 동적으로 풀링됨)
@@ -164,6 +166,20 @@ export default function EstimateChecklistPage() {
       }
       setCurrentCosts(activeDefaults);
       setSettingsCosts(activeDefaults);
+      setSavedCosts(activeDefaults);
+
+      // 🦉 로그인한 계정에 서버 저장된 단가가 있으면 그 값을 우선 적용
+      fetch("/api/users/price-settings")
+        .then((res) => res.json())
+        .then((data) => {
+          if (data?.costs && typeof data.costs === "object") {
+            const merged = { ...INITIAL_DEFAULT_COSTS, ...data.costs };
+            setSavedCosts(merged);
+            setCurrentCosts(merged);
+            setSettingsCosts(merged);
+          }
+        })
+        .catch(() => {});
 
       const params = new URLSearchParams(window.location.search);
       const leakLocation = params.get("leakLocation");
@@ -670,17 +686,7 @@ export default function EstimateChecklistPage() {
               <button 
                 type="button"
                 onClick={() => {
-                  const storedDefaults = localStorage.getItem("owl_default_costs");
-                  let activeDefaults = INITIAL_DEFAULT_COSTS;
-                  if (storedDefaults) {
-                    try {
-                      const parsed = JSON.parse(storedDefaults);
-                      if (parsed && typeof parsed === "object") {
-                        activeDefaults = { ...INITIAL_DEFAULT_COSTS, ...parsed };
-                      }
-                    } catch (e) {}
-                  }
-                  setSettingsCosts(activeDefaults);
+                  setSettingsCosts(savedCosts);
                   setIsSettingsOpen(true);
                 }}
                 className="flex items-center gap-1 text-[11px] font-bold text-blue-600 hover:text-blue-800 transition-colors px-2.5 py-1 bg-blue-50 hover:bg-blue-100 rounded-lg shadow-sm"
@@ -1011,12 +1017,28 @@ export default function EstimateChecklistPage() {
                 </button>
                 <button 
                   type="button"
-                  onClick={() => {
+                  onClick={async () => {
+                    // 🦉 1순위: 로그인한 계정에 서버 저장. 실패하면 기기에만 저장하고 알린다.
+                    let serverSaved = false;
+                    try {
+                      const res = await fetch("/api/users/price-settings", {
+                        method: "PUT",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ costs: settingsCosts }),
+                      });
+                      const data = await res.json().catch(() => null);
+                      serverSaved = !!(res.ok && data?.success);
+                    } catch (e) {}
                     localStorage.setItem("owl_default_costs", JSON.stringify(settingsCosts));
+                    setSavedCosts(settingsCosts);
                     setCurrentCosts(settingsCosts);
                     setIsSettingsOpen(false);
                     if (typeof window !== "undefined") {
-                      alert("기본 단가 설정이 안전하게 영구 저장되었습니다.");
+                      alert(
+                        serverSaved
+                          ? "기본 단가 설정이 계정에 저장되었습니다. 어느 기기에서 로그인해도 같은 단가가 적용됩니다."
+                          : "서버 저장에 실패해 이 기기에만 저장했습니다. 로그인 상태와 네트워크를 확인해 주세요."
+                      );
                     }
                   }}
                   className="flex-1 py-3 bg-blue-900 hover:bg-blue-950 text-white rounded-xl text-xs font-bold text-center transition-colors shadow-md shadow-blue-900/20"
