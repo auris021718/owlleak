@@ -324,7 +324,7 @@ function ChatPageInner() {
   );
 
   return (
-    <div className="flex h-[calc(100vh-0px)] md:h-screen bg-slate-900">
+    <div className="flex flex-1 min-h-0 w-full bg-slate-900">
       {/* 방 목록 */}
       <div
         className={`w-full md:w-80 flex-shrink-0 border-r border-slate-800 flex-col bg-slate-950/60 ${

@@ -99,9 +99,18 @@ export default function UserDashboardLayout({ children }: { children: React.Reac
 
   const classification = getPartnerClassification(user?.partner?.specialty);
   const isCooperating = classification.isCooperating;
+  const isChat = pathname === "/dashboard/chat";
+
+  const mobileTabs: { href: string; label: string; icon: typeof LayoutDashboard; badge?: number }[] = [
+    { href: "/dashboard", label: "홈", icon: LayoutDashboard },
+    { href: "/customers", label: "고객", icon: User },
+    { href: "/tasks", label: "작업", icon: CheckSquare },
+    { href: "/dashboard/chat", label: "채팅", icon: MessageCircle, badge: chatUnread },
+    { href: "/dashboard/billing", label: "정산", icon: Receipt },
+  ];
 
   return (
-    <div className="flex min-h-screen bg-slate-900 text-slate-100 font-sans">
+    <div className={isChat ? "flex h-dvh bg-slate-900 text-slate-100 font-sans" : "flex min-h-screen bg-slate-900 text-slate-100 font-sans"}>
       {/* Sidebar (Desktop) */}
       <aside className="hidden md:flex w-72 bg-slate-950/80 border-r border-slate-800/80 flex-col flex-shrink-0 backdrop-blur-xl">
         {/* Brand */}
@@ -352,9 +361,52 @@ export default function UserDashboardLayout({ children }: { children: React.Reac
         </header>
 
         {/* Content Body */}
-        <main className="flex-1 p-4 md:p-8 max-w-7xl w-full mx-auto overflow-y-auto">
+        <main
+          className={
+            isChat
+              ? "flex-1 min-h-0 flex flex-col"
+              : "flex-1 p-4 pb-20 md:p-8 max-w-7xl w-full mx-auto overflow-y-auto"
+          }
+        >
           {children}
         </main>
+
+        {/* Mobile Bottom Tab Bar (모바일에서는 사이드바가 없어 하단 탭으로 이동) */}
+        <nav
+          className={
+            isChat
+              ? "md:hidden shrink-0 bg-slate-950 border-t border-slate-800 flex"
+              : "md:hidden fixed bottom-0 left-0 right-0 z-30 bg-slate-950/95 backdrop-blur border-t border-slate-800 flex"
+          }
+          style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+        >
+          {mobileTabs.map((item) => {
+            const active =
+              item.href === "/dashboard" ? pathname === "/dashboard" : pathname.startsWith(item.href);
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`relative flex-1 flex flex-col items-center gap-0.5 py-2 text-[10px] font-semibold transition-colors ${
+                  active
+                    ? isCooperating
+                      ? "text-blue-400"
+                      : "text-emerald-400"
+                    : "text-slate-500 hover:text-slate-300"
+                }`}
+              >
+                <Icon size={19} />
+                {item.label}
+                {item.badge ? (
+                  <span className="absolute top-1 right-1/2 translate-x-4 min-w-4 h-4 px-0.5 bg-rose-500 text-white text-[9px] font-bold rounded-full flex items-center justify-center">
+                    {item.badge}
+                  </span>
+                ) : null}
+              </Link>
+            );
+          })}
+        </nav>
       </div>
     </div>
   );
