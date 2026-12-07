@@ -91,6 +91,17 @@ function ChatPageInner() {
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const lastIdRef = useRef(0);
+  const seenIdsRef = useRef<Set<number>>(new Set());
+
+  // 이미 표시 중인 메시지는 id 기준으로 걸러서 추가한다 (전송 응답과 폴링이 겹쳐도 중복 표시 방지)
+  const appendMessages = (incoming: ChatMsg[]) => {
+    const fresh = incoming.filter((m) => !seenIdsRef.current.has(m.id));
+    if (fresh.length === 0) return;
+    fresh.forEach((m) => seenIdsRef.current.add(m.id));
+    const last = fresh[fresh.length - 1];
+    if (last && last.id > lastIdRef.current) lastIdRef.current = last.id;
+    setMessages((prev) => [...prev, ...fresh]);
+  };
 
   const selectedRoom = rooms.find((r) => r.id === selectedRoomId) || null;
   const otherPartner =
@@ -135,6 +146,7 @@ function ChatPageInner() {
     const data = await res.json();
     if (data.success) {
       setMessages(data.messages);
+      seenIdsRef.current = new Set(data.messages.map((m: ChatMsg) => m.id));
       setRoomInfo(data.room);
       lastIdRef.current = data.messages.length
         ? data.messages[data.messages.length - 1].id
@@ -150,8 +162,7 @@ function ChatPageInner() {
       const res = await fetch(`/api/chat/rooms/${roomId}/messages?after=${lastIdRef.current}`);
       const data = await res.json();
       if (data.success && data.messages.length > 0) {
-        setMessages((prev) => [...prev, ...data.messages]);
-        lastIdRef.current = data.messages[data.messages.length - 1].id;
+        appendMessages(data.messages);
         markRead(roomId);
       }
     } catch {
@@ -214,6 +225,8 @@ function ChatPageInner() {
   const openRoom = (roomId: number) => {
     setSelectedRoomId(roomId);
     setMessages([]);
+    seenIdsRef.current = new Set();
+    lastIdRef.current = 0;
     setErrorMsg("");
     loadMessages(roomId);
   };
@@ -248,8 +261,7 @@ function ChatPageInner() {
       const data = await res.json();
       if (data.success) {
         setInput("");
-        setMessages((prev) => [...prev, data.message]);
-        lastIdRef.current = data.message.id;
+        appendMessages([data.message]);
         fetchRooms();
       } else {
         setErrorMsg(data.error || "전송에 실패했습니다.");
@@ -273,8 +285,7 @@ function ChatPageInner() {
       });
       const data = await res.json();
       if (data.success) {
-        setMessages((prev) => [...prev, data.message]);
-        lastIdRef.current = data.message.id;
+        appendMessages([data.message]);
         fetchRooms();
       } else {
         setErrorMsg(data.error || "사진 전송에 실패했습니다.");
