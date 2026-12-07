@@ -97,13 +97,46 @@ function toResult(p: DiagnosisPayload, x: number, y: number, aiAnalyzed: boolean
   };
 }
 
+// 진단 모델 체인: 1순위 모델이 503(과부하) 등으로 실패하면 다음 모델로 자동 전환한다.
+// GEMINI_VISION_MODEL로 1순위 모델을 지정할 수 있고, 미지정 시 최신 세대 Flash가 기본값이다.
+function getModelChain(): string[] {
+  const primary = process.env.GEMINI_VISION_MODEL || 'gemini-3.8-flash';
+  const fallbacks = (
+    process.env.GEMINI_VISION_FALLBACK_MODELS || 'gemini-3.6-flash,gemini-2.5-flash'
+  )
+    .split(',')
+    .map((name) => name.trim())
+    .filter(Boolean);
+  return [...new Set([primary, ...fallbacks])];
+}
+
 async function diagnoseWithGemini(
   image: { mimeType: string; base64: string },
   x: number,
   y: number,
   apiKey: string,
 ): Promise<DiagnosisPayload> {
-  const model = process.env.GEMINI_VISION_MODEL || 'gemini-2.5-flash';
+  const models = getModelChain();
+  let lastError: unknown = null;
+  for (const model of models) {
+    try {
+      return await requestGeminiModel(model, image, x, y, apiKey);
+    } catch (error) {
+      lastError = error;
+      console.error(`AI diagnosis model ${model} failed:`, error);
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+    }
+  }
+  throw lastError ?? new Error('모든 진단 모델 호출에 실패했습니다.');
+}
+
+async function requestGeminiModel(
+  model: string,
+  image: { mimeType: string; base64: string },
+  x: number,
+  y: number,
+  apiKey: string,
+): Promise<DiagnosisPayload> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 30000);
 
