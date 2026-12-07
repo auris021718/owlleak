@@ -92,6 +92,7 @@ function ChatPageInner() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const lastIdRef = useRef(0);
   const seenIdsRef = useRef<Set<number>>(new Set());
+  const activeRoomRef = useRef<number | null>(null);
 
   // 이미 표시 중인 메시지는 id 기준으로 걸러서 추가한다 (전송 응답과 폴링이 겹쳐도 중복 표시 방지)
   const appendMessages = (incoming: ChatMsg[]) => {
@@ -144,6 +145,8 @@ function ChatPageInner() {
   const loadMessages = async (roomId: number) => {
     const res = await fetch(`/api/chat/rooms/${roomId}/messages`);
     const data = await res.json();
+    // 방을 이미 옮겼으면 늦게 도착한 이전 방 응답은 버린다
+    if (activeRoomRef.current !== roomId) return;
     if (data.success) {
       setMessages(data.messages);
       seenIdsRef.current = new Set(data.messages.map((m: ChatMsg) => m.id));
@@ -161,6 +164,7 @@ function ChatPageInner() {
     try {
       const res = await fetch(`/api/chat/rooms/${roomId}/messages?after=${lastIdRef.current}`);
       const data = await res.json();
+      if (activeRoomRef.current !== roomId) return;
       if (data.success && data.messages.length > 0) {
         appendMessages(data.messages);
         markRead(roomId);
@@ -193,12 +197,14 @@ function ChatPageInner() {
         });
         const d = await r.json();
         if (d.success && d.roomId) {
+          activeRoomRef.current = d.roomId;
           setSelectedRoomId(d.roomId);
           loadMessages(d.roomId);
         }
       } else if (roomParam) {
         const rid = parseInt(roomParam, 10);
         if (rid) {
+          activeRoomRef.current = rid;
           setSelectedRoomId(rid);
           loadMessages(rid);
         }
@@ -223,6 +229,7 @@ function ChatPageInner() {
   }, [messages]);
 
   const openRoom = (roomId: number) => {
+    activeRoomRef.current = roomId;
     setSelectedRoomId(roomId);
     setMessages([]);
     seenIdsRef.current = new Set();
@@ -414,7 +421,10 @@ function ChatPageInner() {
             <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800 bg-slate-950/60">
               <div className="flex items-center gap-2 min-w-0">
                 <button
-                  onClick={() => setSelectedRoomId(null)}
+                  onClick={() => {
+                    activeRoomRef.current = null;
+                    setSelectedRoomId(null);
+                  }}
                   className="md:hidden p-1.5 text-slate-400 hover:text-white"
                 >
                   <ArrowLeft size={17} />
