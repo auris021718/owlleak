@@ -7,15 +7,21 @@ import prisma from '@/lib/prisma';
  */
 
 export async function isBlockedEitherWay(a: number, b: number): Promise<boolean> {
-  const block = await prisma.chatBlock.findFirst({
-    where: {
-      OR: [
-        { blockerPartnerId: a, blockedPartnerId: b },
-        { blockerPartnerId: b, blockedPartnerId: a },
-      ],
-    },
-  });
-  return !!block;
+  try {
+    const block = await prisma.chatBlock.findFirst({
+      where: {
+        OR: [
+          { blockerPartnerId: a, blockedPartnerId: b },
+          { blockerPartnerId: b, blockedPartnerId: a },
+        ],
+      },
+    });
+    return !!block;
+  } catch (error) {
+    // 차단 테이블 조회가 실패해도 대화 시작 자체는 막지 않는다
+    console.error('[chat] block check failed:', error);
+    return false;
+  }
 }
 
 /** 작업에 배정/등록 파트너가 정해지면 작업방을 열고 멤버를 맞춘다 (여러 번 호출해도 안전) */

@@ -33,11 +33,17 @@ export async function GET(request: Request) {
         (statusRank[a.status] ?? 3) - (statusRank[b.status] ?? 3),
     );
 
-    const myBlocks = await prisma.chatBlock.findMany({
-      where: { blockerPartnerId: me },
-      select: { blockedPartnerId: true },
-    });
-    const blockedByMe = new Set(myBlocks.map((b: { blockedPartnerId: number }) => b.blockedPartnerId));
+    // 차단 목록 조회가 실패해도(예: ChatBlock 테이블 문제) 파트너 목록 자체는 반환한다
+    let blockedByMe = new Set<number>();
+    try {
+      const myBlocks = await prisma.chatBlock.findMany({
+        where: { blockerPartnerId: me },
+        select: { blockedPartnerId: true },
+      });
+      blockedByMe = new Set(myBlocks.map((b: { blockedPartnerId: number }) => b.blockedPartnerId));
+    } catch (blockError) {
+      console.error('[chat] partners block lookup failed:', blockError);
+    }
 
     return NextResponse.json({
       success: true,
